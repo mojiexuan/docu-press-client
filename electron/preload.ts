@@ -3,6 +3,7 @@ const require = createRequire(import.meta.url);
 const { contextBridge, ipcRenderer } = require('electron/renderer');
 
 contextBridge.exposeInMainWorld('electronAPI',{
+    windowOpenDevTools:()=>ipcRenderer.send('window-open-dev-tools'),
     windowClose:()=>ipcRenderer.send('window-close'),
     windowMaximize:()=>ipcRenderer.send('window-maximize'),
     windowMinimize:()=>ipcRenderer.send('window-minimize'),
@@ -20,4 +21,6 @@ contextBridge.exposeInMainWorld('electronAPI',{
     showItemInFolder:(filePath:string)=>ipcRenderer.send('file:show-item-in-folder',filePath),
     trashItem:(filePath:string)=>ipcRenderer.invoke('file:trash-item',filePath),
     showModalHandle:(callback:(value:ShowModalIpcType)=>void)=>ipcRenderer.on('show-modal',(_event:object,value:ShowModalIpcType)=>callback(value)),
+    createFile:(fileName:string)=>ipcRenderer.send('file:create-file',fileName),
+    createFolder:(folderName:string)=>ipcRenderer.send('file:create-folder',folderName),
 });

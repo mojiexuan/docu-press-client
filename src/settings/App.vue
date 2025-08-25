@@ -3,6 +3,7 @@
     <div class="app">
         <div class="app-nav">
             <RouterLink class="app-nav-item" active-class="app-nav-item-active" to="/common">通用设置</RouterLink>
+            <RouterLink class="app-nav-item" active-class="app-nav-item-active" to="/about">关于</RouterLink>
         </div>
         <div class="app-view">
             <RouterView />
@@ -17,8 +18,9 @@ import HeadBar from './components/HeadBar.vue';
 
 <style scoped>
 .app-view {
-    flex: 1;
+    width: calc(100vw - 180px);
     height: calc(100vh - var(--jxt-head-bar-title-height));
+    padding: 0 5%;
     overflow-y: auto;
     overflow-x: hidden;
 }

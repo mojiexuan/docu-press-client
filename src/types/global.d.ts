@@ -34,6 +34,7 @@ type CellType = {
 declare global {
   interface Window {
     electronAPI: {
+      windowOpenDevTools: () => void;
       windowClose: () => void;
       windowMinimize: () => void;
       windowMaximize: () => void;
@@ -52,6 +53,8 @@ declare global {
       showItemInFolder: (filePath: string) => void;
       trashItem: (filePath: string) => Promise<void>;
       showModalHandle:(callback:(value:ShowModalIpcType)=>void)=>void;
+      createFile:(fileName:string)=>void;
+      createFolder:(folderName:string)=>void;
     };
     jxt:{
       showModal?: (options: ModalType) => void;

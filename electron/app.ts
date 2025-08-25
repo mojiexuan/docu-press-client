@@ -6,6 +6,7 @@ import {
   getSettingWindow,
 } from "./frame/index.js";
 import {
+  windowOpenDevTools,
   windowClose,
   windowMaximize,
   windowMinimize,
@@ -22,6 +23,9 @@ import {
   getFileStat,
   showItemInFolder,
   trashItem,
+  initDocsDir,
+  createFile,
+  createFolder
 } from "./ipc/file.js";
 import path from "path";
 import { dirname } from "path";
@@ -35,8 +39,8 @@ process.env["ELECTRON_DISABLE_SECURITY_WARNINGS"] = "true";
  */
 const createWindow = () => {
   const win = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    width: 1360,
+    height: 750,
     minWidth: 800,
     minHeight: 600,
     icon: "./favicon.ico",
@@ -67,7 +71,6 @@ const createWindow = () => {
 
   if (process.env.ELECTRON_ENV_VITE_URL) {
     getMainWindow().loadURL(process.env.ELECTRON_ENV_VITE_URL);
-    getMainWindow().webContents.openDevTools();
   } else {
     getMainWindow().loadFile("index.html");
   }
@@ -77,6 +80,7 @@ const createWindow = () => {
  * 监听ipc通信
  */
 function listenIpc() {
+  ipcMain.on("window-open-dev-tools", windowOpenDevTools);
   ipcMain.on("window-close", windowClose);
   ipcMain.on("window-minimize", windowMinimize);
   ipcMain.on("window-maximize", windowMaximize);
@@ -107,6 +111,12 @@ function listenIpc() {
   ipcMain.handle("file:trash-item", (_, filePath: string) =>
     trashItem(filePath)
   );
+  ipcMain.on("file:create-file", (_, fileName: string) =>
+    createFile(fileName)
+  );
+  ipcMain.on("file:create-folder", (_, folderName: string) =>
+    createFolder(folderName)
+  );
 }
 
 app.whenReady().then(() => {
@@ -132,6 +142,7 @@ function createSettingWindow() {
     icon: "./favicon.ico",
     titleBarStyle: "hidden",
     parent: getMainWindow(),
+    modal: true,
     show: false,
     webPreferences: {
       spellcheck: false,
@@ -168,3 +179,6 @@ function keyboardShortcuts() {
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
+
+// 初始化 docs 目录
+initDocsDir();

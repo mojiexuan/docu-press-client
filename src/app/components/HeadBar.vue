@@ -1,10 +1,12 @@
 <template>
     <div class="app-head-title">
         <div class="app-head-title-menu">
-            <img class="logo" src="../../assets/favicon.ico" alt="">
-            <div class="app-head-title-menu-item" v-for="item in menu" :key="item.label">
+            <!-- logo -->
+            <img class="logo" src="../../assets/favicon.ico" alt="码界轩" @click.right="logoRightClickHandle">
+            <!-- 菜单 -->
+            <div class="app-head-title-menu-item" v-for="item in menu" :key="item.label" @click="item.click">
                 <div class="app-head-title-menu-item-label">{{ item.label }}</div>
-                <div class="app-head-title-menu-item-submenu">
+                <div class="app-head-title-menu-item-submenu" v-if="item.submenu">
                     <div class="app-head-title-menu-item-submenu-item" v-for="subItem in item.submenu"
                         :key="subItem.label" @click="subItem.click" v-shortkey.once="subItem.keyboard || []"
                         @shortkey="subItem.click">
@@ -17,8 +19,11 @@
                 </div>
             </div>
         </div>
+        <!-- 拖拽区域 -->
         <div class="app-head-title-drag"></div>
+        <!-- 右侧操作区域 -->
         <div class="app-head-title-operate">
+            <!-- 顶置 -->
             <div :class="['app-head-title-operate-item',isTop ? 'app-head-title-operate-item-top' : '']" @click="isAlawaysTopHandle">
                 <svg width="20" height="20" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <g clip-path="url(#icon-39406767b4e0022c)">
@@ -33,12 +38,14 @@
                     </defs>
                 </svg>
             </div>
+            <!-- 最小化 -->
             <div class="app-head-title-operate-item app-head-title-operate-item-minimize" @click="minimizeHandle">
                 <svg width="20" height="20" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M10.5 24L38.5 24" stroke="#67676c" stroke-width="4" stroke-linecap="round"
                         stroke-linejoin="round" />
                 </svg>
             </div>
+            <!-- 最大化 -->
             <div class="app-head-title-operate-item" @click="maximizeHandle">
                 <svg v-show="!showMaximize" width="20" height="20" viewBox="0 0 48 48" fill="none"
                     xmlns="http://www.w3.org/2000/svg">
@@ -63,6 +70,7 @@
                         stroke-linejoin="round" />
                 </svg>
             </div>
+            <!-- 关闭 -->
             <div class="app-head-title-operate-item app-head-title-operate-item-close" @click="closeHandle">
                 <svg width="20" height="20" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M8 8L40 40" stroke="#67676c" stroke-width="4" stroke-linecap="round"
@@ -71,6 +79,7 @@
                         stroke-linejoin="round" />
                 </svg>
             </div>
+            <!--  -->
         </div>
     </div>
 </template>
@@ -84,6 +93,27 @@ const fileStore = useFileStore();
 
 const showMaximize = ref(false);
 const isTop = ref(false);
+
+/**
+ * 码界轩logo右键点击事件
+ */
+function logoRightClickHandle(evet: MouseEvent){
+        window.jxt.showContentMenu!({
+        x: evet.clientX,
+        y: evet.clientY,
+        menus: [
+            {
+                label: '检查',
+                click: () => {
+                    if(import.meta.env.DEV){
+                        window.electronAPI.windowOpenDevTools();
+                    }
+                }
+            },
+
+        ]
+    });
+}
 
 const menu = ref<Menu[]>([
     {
@@ -137,32 +167,11 @@ const menu = ref<Menu[]>([
         ]
     },
     {
-        label: '更多',
-        submenu: [
-            {
-                label: 'MarkDown扩展',
-                click: () => {
-                    window.electronAPI.webOpenUrl("https://doc.chenjiabao.com/markdown");
-                }
-            },
-            {
-                label: '设置',
-                click: () => {
-                    window.electronAPI.windowOpenSettings();
-                }
-            },
-            {
-                label: '检查更新',
-                click: () => {
-                }
-            },
-            {
-                label: '关于',
-                click: () => {
-                    window.electronAPI.webOpenUrl("https://doc.chenjiabao.com");
-                }
-            }
-        ]
+        label: '设置',
+        click: () => {
+            window.electronAPI.windowOpenSettings();
+        }
+
     }
 ]);
 
@@ -203,7 +212,6 @@ onMounted(()=>{
     window.electronAPI.windowIsAlwaysOnTop().then(res=>{
         isTop.value = res;
     });
-    console.log(isTop.value,showMaximize.value);
 })
 </script>
 
@@ -232,6 +240,10 @@ onMounted(()=>{
 
 .app-head-title-operate-item svg path {
     stroke: var(--jxt-text-color-1);
+}
+
+.app-head-title-operate-item svg{
+    transition: all 0.3s ease-in-out;
 }
 
 .app-head-title-operate-item {

@@ -4,7 +4,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { getIcon } from "../utils/file_import.ts";
+import { getIcon } from "../utils/file_import";
 
 const props = defineProps({
     ext:{
@@ -14,7 +14,6 @@ const props = defineProps({
 })
 
 const fileSrc = computed(()=>{
-    console.log(props.ext);
     return getIcon(props.ext);
 });
 

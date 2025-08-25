@@ -1,6 +1,17 @@
 import { getMainWindow } from "../frame/index.js";
 
 /**
+ * 打开开发者工具
+ */
+function windowOpenDevTools(){
+    getMainWindow().webContents.openDevTools({
+        mode:"detach",
+        activate:true,
+        title:"码界轩开发者工具"
+    });
+}
+
+/**
  * 最大化窗口和还原窗口
  */
 function windowMaximize() {
@@ -48,6 +59,7 @@ function windowSetAlwaysOnTop(alwaysOnTop:boolean){
 }
 
 export {
+    windowOpenDevTools,
     windowClose,
     windowMaximize,
     windowMinimize,
