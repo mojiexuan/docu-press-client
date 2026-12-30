@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish all verified installers to production R2'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -92,7 +97,11 @@ jobs:
   publish:
     name: Publish to Cloudflare R2
     needs: package
-    if: github.ref == 'refs/heads/main' && needs.package.result == 'success'
+    if: >-
+      needs.package.result == 'success' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish &&
+        (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -112,12 +121,13 @@ jobs:
           merge-multiple: false
       - name: Test publication safeguards
         run: node --test tests/publish-r2.test.mjs
-      - name: Check that the build still matches main
+      - name: Check that the build still matches the selected branch
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
       - name: Verify six builds, upload, verify public downloads and switch latest.json
         env:
+          PUBLISH_REQUESTED: ${{ inputs.publish }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

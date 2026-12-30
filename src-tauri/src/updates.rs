@@ -102,14 +102,14 @@ fn manual_update_info(
         return Err("当前更新通道不接受无签名安装包。".into());
     }
     let suffix = match target {
-        "windows-x86_64" => "x64-setup.exe",
-        "windows-aarch64" => "arm64-setup.exe",
-        "darwin-x86_64" => "x64.dmg",
-        "darwin-aarch64" => "aarch64.dmg",
-        "linux-x86_64" => "amd64.AppImage",
-        "linux-aarch64" => "aarch64.AppImage",
-        "linux-x86_64-deb" => "amd64.deb",
-        "linux-aarch64-deb" => "arm64.deb",
+        "windows-x86_64" => "win-x64.exe",
+        "windows-aarch64" => "win-arm64.exe",
+        "darwin-x86_64" => "mac-x64.dmg",
+        "darwin-aarch64" => "mac-arm64.dmg",
+        "linux-x86_64" => "linux-x64.AppImage",
+        "linux-aarch64" => "linux-arm64.AppImage",
+        "linux-x86_64-deb" => "linux-x64.deb",
+        "linux-aarch64-deb" => "linux-arm64.deb",
         _ => return Err("暂未发布适用于当前系统的安装包。".into()),
     };
     let invalid = "安装包下载信息无效，请稍后再试。";
@@ -125,9 +125,9 @@ fn manual_update_info(
         .as_str()
         .ok_or("暂未发布适用于当前系统的安装包。")?;
     let commit = manifest["commit"].as_str().ok_or(invalid)?;
-    let expected = format!("{root}/releases/{code}/{commit}/DocuPress_{version}_{suffix}");
+    let expected = format!("{root}/{code}/docupress-{suffix}");
     if !lowercase_hex(commit, 40)
-        || (url != expected && url != expected.replace('+', "%2B"))
+        || url != expected
         || !lowercase_hex(entry["sha256"].as_str().unwrap_or_default(), 64)
         || entry["size"].as_u64().unwrap_or_default() == 0
     {

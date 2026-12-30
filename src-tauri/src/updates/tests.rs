@@ -90,10 +90,7 @@ fn package_signature_binds_code_and_version() {
 }
 
 fn manual_manifest(target: &str, file: &str) -> Value {
-    let url = format!(
-        "https://example.org/releases/101/{}/DocuPress_1.0.0_{file}",
-        "a".repeat(40)
-    );
+    let url = format!("https://example.org/101/docupress-{file}");
     json!({
         "distribution": "manual", "version": "1.0.0", "code": 101, "platforms": {}, "commit": "a".repeat(40),
         "downloads": {target: {"url": url, "size": 123, "sha256": "a".repeat(64)}}
@@ -104,14 +101,14 @@ fn manual_manifest(target: &str, file: &str) -> Value {
 fn manual_packages_only_offer_downloads_for_newer_builds() {
     let config = json!({"pubkey": "", "endpoints": ["https://example.org/latest.json"]});
     for (target, file) in [
-        ("windows-x86_64", "x64-setup.exe"),
-        ("windows-aarch64", "arm64-setup.exe"),
-        ("darwin-x86_64", "x64.dmg"),
-        ("darwin-aarch64", "aarch64.dmg"),
-        ("linux-x86_64", "amd64.AppImage"),
-        ("linux-aarch64", "aarch64.AppImage"),
-        ("linux-x86_64-deb", "amd64.deb"),
-        ("linux-aarch64-deb", "arm64.deb"),
+        ("windows-x86_64", "win-x64.exe"),
+        ("windows-aarch64", "win-arm64.exe"),
+        ("darwin-x86_64", "mac-x64.dmg"),
+        ("darwin-aarch64", "mac-arm64.dmg"),
+        ("linux-x86_64", "linux-x64.AppImage"),
+        ("linux-aarch64", "linux-arm64.AppImage"),
+        ("linux-x86_64-deb", "linux-x64.deb"),
+        ("linux-aarch64-deb", "linux-arm64.deb"),
     ] {
         let data = manual_manifest(target, file);
         let info = manual_update_info(&config, &data, 100, target).unwrap();
@@ -126,10 +123,10 @@ fn manual_packages_only_offer_downloads_for_newer_builds() {
 }
 
 #[test]
-fn manual_download_must_match_origin_commit_and_package() {
+fn manual_download_must_match_origin_code_and_package() {
     let mut config = json!({"pubkey": "", "endpoints": ["https://example.org/latest.json"]});
     let target = "windows-x86_64";
-    let mut data = manual_manifest(target, "x64-setup.exe");
+    let mut data = manual_manifest(target, "win-x64.exe");
     let url = data["downloads"][target]["url"]
         .as_str()
         .unwrap()
@@ -139,17 +136,24 @@ fn manual_download_must_match_origin_commit_and_package() {
         url.replace("example.org", "example.org.bad.test"),
         url.replace("example.org", "example.org@bad.test"),
         url.replace("/101/", "/100/"),
-        url.replace(&"a".repeat(40), "short"),
-        url.replace(&"a".repeat(40), &"b".repeat(40)),
-        url.replace("DocuPress", "../DocuPress"),
+        url.replace("/101/docupress-", "/docupress-101-"),
+        url.replace("docupress", "../docupress"),
+        url.replace("docupress", "releases/101/docupress"),
+        url.replace("win-", "mac-"),
         url.replace("x64", "arm64"),
-        url.replace("1.0.0", "1.0.1"),
+        url.replace(".exe", ".dmg"),
         format!("{url}?redirect=bad"),
     ] {
         data["downloads"][target]["url"] = json!(bad);
         assert!(manual_update_info(&config, &data, 100, target).is_err());
     }
     data["downloads"][target]["url"] = json!(url);
+    let mut invalid_commit = data.clone();
+    invalid_commit["commit"] = json!("g".repeat(40));
+    assert!(manual_update_info(&config, &invalid_commit, 100, target).is_err());
+    let mut invalid_sha = data.clone();
+    invalid_sha["downloads"][target]["sha256"] = json!("a".repeat(63));
+    assert!(manual_update_info(&config, &invalid_sha, 100, target).is_err());
     config["pubkey"] = json!(PUBLIC_KEY);
     assert!(manual_update_info(&config, &data, 100, target).is_err());
     let app = test_app();

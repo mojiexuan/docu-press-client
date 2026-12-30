@@ -6,12 +6,19 @@ import config from '../src-tauri/tauri.conf.json' with { type: 'json' };
 
 export const endpoint = new URL(config.plugins.updater.endpoints[0]);
 const groups = {
-  'Windows-x64': { 'windows-x86_64': 'x64-setup.exe' },
-  'Windows-ARM64': { 'windows-aarch64': 'arm64-setup.exe' },
-  'macOS-Intel': { 'darwin-x86_64': 'x64.dmg' },
-  'macOS-Apple-Silicon': { 'darwin-aarch64': 'aarch64.dmg' },
-  'Linux-x64': { 'linux-x86_64': 'amd64.AppImage', 'linux-x86_64-deb': 'amd64.deb' },
-  'Linux-ARM64': { 'linux-aarch64': 'aarch64.AppImage', 'linux-aarch64-deb': 'arm64.deb' },
+  // 更新平台键对应 Tauri 原始文件后缀与公开下载后缀。
+  'Windows-x64': { 'windows-x86_64': ['x64-setup.exe', 'win-x64.exe'] },
+  'Windows-ARM64': { 'windows-aarch64': ['arm64-setup.exe', 'win-arm64.exe'] },
+  'macOS-Intel': { 'darwin-x86_64': ['x64.dmg', 'mac-x64.dmg'] },
+  'macOS-Apple-Silicon': { 'darwin-aarch64': ['aarch64.dmg', 'mac-arm64.dmg'] },
+  'Linux-x64': {
+    'linux-x86_64': ['amd64.AppImage', 'linux-x64.AppImage'],
+    'linux-x86_64-deb': ['amd64.deb', 'linux-x64.deb'],
+  },
+  'Linux-ARM64': {
+    'linux-aarch64': ['aarch64.AppImage', 'linux-arm64.AppImage'],
+    'linux-aarch64-deb': ['arm64.deb', 'linux-arm64.deb'],
+  },
 };
 
 // 只允许本次构建指定的安装包，绝不递归上传整个工作区或构件目录。
@@ -22,7 +29,7 @@ export function prepareRelease(root, { version, code }, commit) {
   assert.equal(endpoint.protocol, 'https:');
   assert.equal(endpoint.pathname, '/latest.json');
   assert.ok(!config.plugins.updater.pubkey, '已启用签名更新，请改用签名发布流程');
-  const prefix = `releases/${code}/${commit}/`;
+  const prefix = `${code}/`;
   const files = [];
   const downloads = {};
   for (const [group, targets] of Object.entries(groups)) {
@@ -32,13 +39,14 @@ export function prepareRelease(root, { version, code }, commit) {
     const sums = readFileSync(join(dir, 'SHA256SUMS'), 'utf8').trimEnd().split(/\r?\n/);
     assert.equal(sums.length, Object.keys(targets).length, `${group} 校验清单不完整`);
     assert.equal(entries.length, sums.length + 1, `${group} 构件数量不符`);
-    for (const [platform, suffix] of Object.entries(targets)) {
-      const name = `DocuPress_${version}_${suffix}`;
-      const path = join(dir, name);
+    for (const [platform, [sourceSuffix, publicSuffix]] of Object.entries(targets)) {
+      const source = `DocuPress_${version}_${sourceSuffix}`;
+      const path = join(dir, source);
       const data = readFileSync(path);
       const sha256 = createHash('sha256').update(data).digest('hex');
-      assert.ok(data.length && sums.includes(`${sha256}  ${name}`), `${name} SHA256 校验失败`);
-      const url = new URL(prefix + encodeURIComponent(name), endpoint).href;
+      assert.ok(data.length && sums.includes(`${sha256}  ${source}`), `${source} SHA256 校验失败`);
+      const name = 'docupress-' + publicSuffix;
+      const url = new URL(prefix + name, endpoint).href;
       downloads[platform] = { url, sha256, size: data.length };
       files.push({ name, path, sha256, size: data.length });
     }
@@ -55,7 +63,7 @@ export function prepareRelease(root, { version, code }, commit) {
   return { prefix, files, manifest };
 }
 
-// 先在不可变目录上传并逐一从用户实际访问的域名回读，最后只切换一个对象。
+// 先按构建号上传并逐一从用户实际访问的域名回读，最后只切换一个对象。
 export async function publishRelease({ prefix, files, manifest }, store) {
   const { current, etag } = await store.readLatest();
   assert.ok(etag && Number.isInteger(current.code) && current.code > 0, '线上清单缺少有效 code 或 ETag');

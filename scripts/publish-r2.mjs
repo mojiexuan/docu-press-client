@@ -62,7 +62,7 @@ const r2 = {
     ], true);
   },
   async verify(key, file) {
-    const url = new URL(key.replaceAll('+', '%2B'), endpoint);
+    const url = new URL(key, endpoint);
     await checkPublic(url, async response => {
       const hash = createHash('sha256');
       let size = 0;
@@ -91,7 +91,10 @@ const r2 = {
 };
 
 try {
-  assert.ok(env.GITHUB_ACTIONS === 'true' && env.GITHUB_REF === 'refs/heads/main', '仅允许 main 发布');
+  const push = env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF === 'refs/heads/main';
+  const manual = env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.PUBLISH_REQUESTED === 'true'
+    && ['refs/heads/dev', 'refs/heads/main'].includes(env.GITHUB_REF);
+  assert.ok(env.GITHUB_ACTIONS === 'true' && (push || manual), '本次构建未请求发布');
   const missing = ['R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']
     .filter(name => !env[name]?.trim());
   if (missing.length) throw new Error(`请在 GitHub Actions Secrets 配置 ${missing.join(', ')} 后重试`);

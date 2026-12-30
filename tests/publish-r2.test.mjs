@@ -9,7 +9,6 @@ import { desktopCode } from '../scripts/release-version.mjs';
 
 const pkg = { code: 101, version: '1.0.0' };
 const commit = 'a'.repeat(40);
-const prefix = `releases/101/${commit}/`;
 const original = { version: '1.0.0', code: 100, platforms: {} };
 
 function fixture(t) {
@@ -67,16 +66,25 @@ test('六组构件生成八个手动下载项，全部回读成功后才切换�
   assert.equal(manifest.distribution, 'manual');
   assert.deepEqual(manifest.platforms, {});
   assert.equal(Object.keys(manifest.downloads).length, 8);
-  assert.equal(manifest.downloads['windows-x86_64'].url,
-    new URL(prefix + 'DocuPress_1.0.0_x64-setup.exe', endpoint).href);
-  assert.match(manifest.downloads['linux-aarch64-deb'].url, /arm64\.deb$/);
-  assert.match(manifest.downloads['linux-aarch64'].url, /aarch64\.AppImage$/);
+  const expected = {
+    'windows-x86_64': 'win-x64.exe', 'windows-aarch64': 'win-arm64.exe',
+    'darwin-x86_64': 'mac-x64.dmg', 'darwin-aarch64': 'mac-arm64.dmg',
+    'linux-x86_64': 'linux-x64.AppImage', 'linux-aarch64': 'linux-arm64.AppImage',
+    'linux-x86_64-deb': 'linux-x64.deb', 'linux-aarch64-deb': 'linux-arm64.deb',
+  };
+  for (const [platform, suffix] of Object.entries(expected)) {
+    assert.equal(manifest.downloads[platform].url, new URL('101/docupress-' + suffix, endpoint).href);
+  }
   assert.equal(files.length, 9);
-  assert.equal(readFileSync(files.at(-1).path, 'utf8').trim().split('\n').length, 8);
+  assert.equal(manifest.checksums, new URL('101/SHA256SUMS', endpoint).href);
+  assert.equal(files.at(-1).name, 'SHA256SUMS');
+  assert.deepEqual(readFileSync(files.at(-1).path, 'utf8').trim().split('\n').sort(),
+    Object.entries(expected).map(([platform, suffix]) =>
+      manifest.downloads[platform].sha256 + '  docupress-' + suffix).sort());
   const r2 = bucket();
   await publishRelease(release, r2);
   assert.deepEqual(r2.events, [
-    ...files.flatMap(f => ['put ' + prefix + f.name, 'get ' + prefix + f.name]),
+    ...files.flatMap(f => ['put 101/' + f.name, 'get 101/' + f.name]),
     'put latest.json', 'get latest.json',
   ]);
 });
