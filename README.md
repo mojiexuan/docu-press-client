@@ -80,13 +80,36 @@ pnpm build
 
 推送到 `main` 或在 Actions 手动运行 `Desktop packages (unsigned)` 会分别构建 Windows x64 / ARM64 的 NSIS 安装包、macOS Apple Silicon / Intel 的 DMG，以及 Linux x64 / ARM64 的 DEB 和 AppImage。每个任务都会验证应用架构和安装包格式，成功后在运行页的 Artifacts 区域上传对应压缩包，内附 `SHA256SUMS`。
 
-这些安装包供手动安装，未使用发布证书签名或公证。工作流仅上传 Actions 构件，不会更新 R2 上的 `latest.json`。正式应用内更新仍需以下签名流程。
+这些安装包供手动安装，未使用发布证书签名或公证。只有 `main` 的六个构建任务全部成功后，`Publish to Cloudflare R2` 才会发布。其他分支手动运行只生成 Actions 构件。
+
+### 一次性配置 R2
+
+1. 在 [R2 概述](https://dash.cloudflare.com/?to=/:account/r2/overview) 的「API 令牌 → 管理」中创建 [R2 令牌](https://developers.cloudflare.com/r2/api/tokens/)，权限选「对象读和写」，仅授权绑定了 `docupress.chenjiabao.cn` 的存储桶。保存创建后显示的 S3 Access Key ID 和 Secret Access Key。
+2. 在 [仓库 Actions Secrets](https://github.com/mojiexuan/docu-press-client/settings/secrets/actions) 中添加以下四个 Repository secrets。只有发布任务最后一步使用它们。不要把密钥提交到 Git。
+
+| 名称 | 值 |
+| --- | --- |
+| `R2_ACCOUNT_ID` | Cloudflare 账户 ID，32 位十六进制字符 |
+| `R2_BUCKET` | 绑定下载域名的存储桶名 |
+| `R2_ACCESS_KEY_ID` | R2 令牌的 Access Key ID |
+| `R2_SECRET_ACCESS_KEY` | R2 令牌的 Secret Access Key |
+
+3. 确认存储桶根目录已有可访问的 [latest.json](https://docupress.chenjiabao.cn/latest.json)。新桶可用 `{"version":"1.0.0","code":100,"platforms":{}}` 初始化，现有桶不要重复初始化。不要对该路径设置强制缓存。无需 Worker。
+4. 推送至 `main` 或在 [Actions](https://github.com/mojiexuan/docu-press-client/actions/workflows/desktop.yml) 选择 `main` 运行。若仅发布步骤因配置或网络失败，修正后选择 **Re-run failed jobs** 复用已有构件。发布成功后可在运行摘要找到全部下载链接和校验文件。
+
+### 版本和发布顺序
+
+- `package.json` 中的 `version` 是展示版本。无签名工作流使用 `code + GITHUB_RUN_NUMBER - 1` 作为实际构建号，只修改 Actions 临时副本。例如基数为 100，第 2 次运行生成 101，重试同一次运行仍为 101。平时无需手动递增。若重建工作流导致运行序号重置，应先调整基数，使最终构建号高于线上。
+- 发布时先核对八个文件及各自的 SHA256，上传到 `releases/<code>/<commit>/`。通过公开域名下载并校验每个文件及汇总的 `SHA256SUMS` 后，才用原 ETag 条件更新 `latest.json`。旧版本、同号不同内容或已启用签名的通道会中止发布。若最后的公开清单回读失败，先检查 R2 清单是否已切换及域名缓存。
+- 无签名清单使用 `distribution: "manual"`，下载链接在 `downloads` 中。`platforms` 保持为空。新客户端检测到更高的构建号后，点击「下载安装包」会用浏览器下载本机适用的文件，需手动安装。最初的构建 100 尚不能识别该清单，首次需从发布摘要或 Actions 构件手动安装新版。
 
 ## 桌面端更新
 
 主窗口在启动后检查更新，用户可以在「设置 → 关于」关闭自动检查，或手动检查。两种方式都读取 [R2 更新清单](https://docupress.chenjiabao.cn/latest.json)。桌面端只在远端 `code` 大于本地 `code` 时判断为新构建，跳过操作也只针对该构建。缺少构建号或格式错误时，手动检查会提示错误，自动检查保持静默。
 
-在 `package.json` 维护展示版本 `version` 和正整数构建号 `code`。每次发布都增大 `code`，所有平台共用同一数值。构建号从 100 增至 101 时，可以保持 `version` 为 `1.0.0`。更新包签名对应的完整版本为 `1.0.0+101`。正式发布前在 `src-tauri/tauri.conf.json` 配置 `plugins.updater.pubkey`，构建环境设置 Tauri 签名私钥和密码。私钥只保存在受信任的构建环境中。
+### 切换到签名安装
+
+切换前先停用无签名自动发布，并在 `package.json` 设置高于当前线上值的正整数构建号 `code`。所有平台共用同一数值。展示版本 `1.0.0` 和构建号 101 对应的完整签名版本为 `1.0.0+101`。在 `src-tauri/tauri.conf.json` 配置 `plugins.updater.pubkey`，构建环境设置 Tauri 签名私钥和密码。私钥只保存在受信任的构建环境中。
 
 1. 在各平台执行 `pnpm run build:update` 生成签名更新包。
 2. 将各平台更新包和同名 `.sig` 放入 `artifacts/<平台键>/`，例如 `artifacts/windows-x86_64/`。每个子目录放一组文件。

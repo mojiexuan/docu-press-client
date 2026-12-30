@@ -73,6 +73,8 @@ jobs:
           key: ${{ matrix.target }}
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Set desktop build code
+        run: node scripts/ci-version.mjs
       - name: Build unsigned packages
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
@@ -86,3 +88,38 @@ jobs:
           path: packages/
           if-no-files-found: error
           compression-level: 0
+
+  publish:
+    name: Publish to Cloudflare R2
+    needs: package
+    if: github.ref == 'refs/heads/main' && needs.package.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Set desktop build code
+        run: node scripts/ci-version.mjs
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: DocuPress-*-unsigned
+          path: artifacts
+          merge-multiple: false
+      - name: Test publication safeguards
+        run: node --test tests/publish-r2.test.mjs
+      - name: Check that the build still matches main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Verify six builds, upload, verify public downloads and switch latest.json
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/publish-r2.mjs

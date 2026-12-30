@@ -29,7 +29,9 @@
         <template v-if="state.phase === 'available'">
           <button type="button" class="skip" @click="updateAction('skip')">跳过此版本</button>
           <button type="button" class="cancel" autofocus @click="dismiss">稍后</button>
-          <button type="button" class="primary" :disabled="!state.canInstall"
+          <button v-if="state.downloadUrl && !state.canInstall" type="button" class="primary"
+            @click="updateAction('download')">下载安装包</button>
+          <button v-else type="button" class="primary" :disabled="!state.canInstall"
             @click="updateAction('install')">立即更新</button>
         </template>
         <template v-else-if="state.phase === 'installed'">

@@ -1,6 +1,7 @@
 import { onUnmounted, reactive, readonly, ref, watch } from 'vue';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { emit, listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { preferences } from './preferences';
 import {
   createUpdateController, initialUpdateState, type DownloadProgress, type UpdateAction,
@@ -24,6 +25,7 @@ function subscribe(listener: Promise<UnlistenFn>) {
 export function useUpdateHost(blocked: () => string) {
   const controller = createUpdateController(state, {
     check: () => invoke<UpdateInfo>('check_update'),
+    openDownload: url => openUrl(url),
     install(version, code, onProgress) {
       const progress = new Channel<DownloadProgress>();
       progress.onmessage = onProgress;

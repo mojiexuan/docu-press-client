@@ -89,6 +89,73 @@ fn package_signature_binds_code_and_version() {
     }
 }
 
+fn manual_manifest(target: &str, file: &str) -> Value {
+    let url = format!(
+        "https://example.org/releases/101/{}/DocuPress_1.0.0_{file}",
+        "a".repeat(40)
+    );
+    json!({
+        "distribution": "manual", "version": "1.0.0", "code": 101, "platforms": {}, "commit": "a".repeat(40),
+        "downloads": {target: {"url": url, "size": 123, "sha256": "a".repeat(64)}}
+    })
+}
+
+#[test]
+fn manual_packages_only_offer_downloads_for_newer_builds() {
+    let config = json!({"pubkey": "", "endpoints": ["https://example.org/latest.json"]});
+    for (target, file) in [
+        ("windows-x86_64", "x64-setup.exe"),
+        ("windows-aarch64", "arm64-setup.exe"),
+        ("darwin-x86_64", "x64.dmg"),
+        ("darwin-aarch64", "aarch64.dmg"),
+        ("linux-x86_64", "amd64.AppImage"),
+        ("linux-aarch64", "aarch64.AppImage"),
+        ("linux-x86_64-deb", "amd64.deb"),
+        ("linux-aarch64-deb", "arm64.deb"),
+    ] {
+        let data = manual_manifest(target, file);
+        let info = manual_update_info(&config, &data, 100, target).unwrap();
+        assert_eq!(info["canInstall"], false);
+        assert_eq!(info["code"], 101);
+        assert_eq!(info["downloadUrl"], data["downloads"][target]["url"]);
+        for current in [101, 102] {
+            let info = manual_update_info(&config, &data, current, target).unwrap();
+            assert!(info.get("downloadUrl").is_none());
+        }
+    }
+}
+
+#[test]
+fn manual_download_must_match_origin_commit_and_package() {
+    let mut config = json!({"pubkey": "", "endpoints": ["https://example.org/latest.json"]});
+    let target = "windows-x86_64";
+    let mut data = manual_manifest(target, "x64-setup.exe");
+    let url = data["downloads"][target]["url"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for bad in [
+        url.replace("https:", "http:"),
+        url.replace("example.org", "example.org.bad.test"),
+        url.replace("example.org", "example.org@bad.test"),
+        url.replace("/101/", "/100/"),
+        url.replace(&"a".repeat(40), "short"),
+        url.replace(&"a".repeat(40), &"b".repeat(40)),
+        url.replace("DocuPress", "../DocuPress"),
+        url.replace("x64", "arm64"),
+        url.replace("1.0.0", "1.0.1"),
+        format!("{url}?redirect=bad"),
+    ] {
+        data["downloads"][target]["url"] = json!(bad);
+        assert!(manual_update_info(&config, &data, 100, target).is_err());
+    }
+    data["downloads"][target]["url"] = json!(url);
+    config["pubkey"] = json!(PUBLIC_KEY);
+    assert!(manual_update_info(&config, &data, 100, target).is_err());
+    let app = test_app();
+    assert!(resolve_release(app.updater_builder().target(target), data, 100).is_err());
+}
+
 #[test]
 #[ignore = "手动检查 R2 线上清单，需要联网"]
 fn live_release_check() {
@@ -99,6 +166,12 @@ fn live_release_check() {
     let data = tauri::async_runtime::block_on(fetch_manifest(endpoint)).unwrap();
     println!("endpoint {endpoint}, local {CODE}, remote {}", data["code"]);
     let expected = data["code"].as_u64().unwrap() > u64::from(CODE);
-    let release = resolve_release(app.updater_builder(), data, CODE).unwrap();
-    assert_eq!(release.is_some(), expected);
+    if data["distribution"] == "manual" {
+        let config = &app.config().plugins.0["updater"];
+        let info = manual_update_info(config, &data, CODE, &manual_target()).unwrap();
+        assert_eq!(info["downloadUrl"].is_string(), expected);
+    } else {
+        let release = resolve_release(app.updater_builder(), data, CODE).unwrap();
+        assert_eq!(release.is_some(), expected);
+    }
 }

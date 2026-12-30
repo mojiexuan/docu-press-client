@@ -139,6 +139,43 @@ test('缺少公钥或存在未保存文档时拒绝安装', async t => {
   assert.equal(state.visible, true);
 });
 
+test('无签名包仅在用户确认后打开已验证的下载地址，不调用安装器', async t => {
+  const downloadUrl = 'https://example.org/releases/101/setup.exe';
+  const openDownload = t.mock.fn();
+  const install = t.mock.fn();
+  const { state, ctrl } = fixture({
+    check: async () => ({ ...release, downloadUrl, canInstall: false }),
+    openDownload, install,
+  });
+  await ctrl.startup(true);
+  assert.equal(state.visible, true);
+  assert.equal(openDownload.mock.callCount(), 0);
+  await ctrl.action('install');
+  assert.equal(install.mock.callCount(), 0);
+  await ctrl.action('download');
+  assert.equal(state.visible, false);
+  await ctrl.action('download');
+  assert.equal(openDownload.mock.callCount(), 1);
+  assert.deepEqual(openDownload.mock.calls[0].arguments, [downloadUrl]);
+});
+
+test('无法打开浏览器时允许重试，新检查不复用旧的下载地址', async () => {
+  let info = { ...release, downloadUrl: 'https://example.org/setup.exe', canInstall: false };
+  const { state, ctrl } = fixture({
+    check: async () => info,
+    openDownload: async () => { throw new Error(); },
+  });
+  await ctrl.action('check');
+  await ctrl.action('download');
+  assert.equal(state.visible, true);
+  assert.equal(state.phase, 'error');
+  assert.match(state.message, /浏览器/);
+  info = release;
+  await ctrl.action('check');
+  assert.equal(state.downloadUrl, '');
+  assert.equal(state.canInstall, true);
+});
+
 test('下载和安装时显示进度且无法关闭，安装成功后可重启', async t => {
   const started = Promise.withResolvers();
   const finished = Promise.withResolvers();

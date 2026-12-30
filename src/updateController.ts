@@ -1,6 +1,6 @@
 type Phase = 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing'
   | 'error' | 'blocked' | 'installed';
-export type UpdateAction = 'check' | 'dismiss' | 'skip' | 'install' | 'restart';
+export type UpdateAction = 'check' | 'dismiss' | 'skip' | 'download' | 'install' | 'restart';
 export type DownloadProgress = { received: number; total: number | null } | { installing: true };
 export interface UpdateInfo {
   currentVersion: string;
@@ -9,11 +9,13 @@ export interface UpdateInfo {
   code?: number;
   notes?: string;
   canInstall?: boolean;
+  downloadUrl?: string;
   message?: string;
 }
 
 interface UpdateServices {
   check(): Promise<UpdateInfo>;
+  openDownload(url: string): Promise<void>;
   install(version: string, code: number, progress: (event: DownloadProgress) => void): Promise<void>;
   restart(): Promise<void>;
   blocked(): string;
@@ -28,7 +30,7 @@ function validCode(code: unknown): code is number {
 export function initialUpdateState() {
   return {
     phase: 'idle' as Phase, visible: false, currentVersion: '', currentCode: 0,
-    version: '', code: 0, notes: '', message: '',
+    version: '', code: 0, notes: '', message: '', downloadUrl: '',
     canInstall: false, received: 0, total: null as number | null, manualCheck: false,
   };
 }
@@ -97,6 +99,16 @@ export function createUpdateController(state: UpdateState, services: UpdateServi
         state.visible = false;
       } catch {
         report('无法保存跳过的版本，请稍后重试。');
+      }
+      return;
+    }
+    if (name === 'download' && state.phase === 'available' && !state.canInstall && state.downloadUrl) {
+      const url = state.downloadUrl;
+      state.visible = false;
+      try {
+        await services.openDownload(url);
+      } catch {
+        if (state.downloadUrl === url) report('无法打开浏览器，请检查默认浏览器设置。');
       }
       return;
     }

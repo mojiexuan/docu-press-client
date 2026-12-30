@@ -3,8 +3,9 @@ use std::{
     num::NonZeroU32,
     time::{Duration, Instant},
 };
+use tauri::utils::{config::BundleType, platform::bundle_type};
 use tauri::{Manager, WebviewWindow, ipc::Channel};
-use tauri_plugin_updater::{Error, Update, UpdaterBuilder, UpdaterExt};
+use tauri_plugin_updater::{Error, RemoteRelease, Update, UpdaterBuilder, UpdaterExt};
 use tokio::sync::{Mutex, MutexGuard};
 
 #[cfg(test)]
@@ -65,14 +66,91 @@ struct Release {
     update: Update,
 }
 
+fn manifest_code(manifest: &Value) -> Result<u32, String> {
+    serde_json::from_value::<NonZeroU32>(manifest["code"].clone())
+        .map(NonZeroU32::get)
+        .map_err(|_| "更新清单缺少有效的数字构建号 code。".into())
+}
+
+fn manual_target() -> String {
+    let mut target = tauri_plugin_updater::target().unwrap_or_default();
+    if matches!(bundle_type(), Some(BundleType::Deb)) {
+        target.push_str("-deb");
+    }
+    target
+}
+
+fn lowercase_hex(value: &str, len: usize) -> bool {
+    value.len() == len
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
+// 手动下载与可安装的 Update 分离。只允许本地配置的发布站点及对应平台的完整文件名。
+fn manual_update_info(
+    config: &Value,
+    manifest: &Value,
+    current_code: u32,
+    target: &str,
+) -> Result<Value, String> {
+    let code = manifest_code(manifest)?;
+    if code <= current_code {
+        return Ok(json!({ "currentVersion": DISPLAY_VERSION, "currentCode": current_code }));
+    }
+    if config["pubkey"] != "" || manifest["platforms"] != json!({}) {
+        return Err("当前更新通道不接受无签名安装包。".into());
+    }
+    let suffix = match target {
+        "windows-x86_64" => "x64-setup.exe",
+        "windows-aarch64" => "arm64-setup.exe",
+        "darwin-x86_64" => "x64.dmg",
+        "darwin-aarch64" => "aarch64.dmg",
+        "linux-x86_64" => "amd64.AppImage",
+        "linux-aarch64" => "aarch64.AppImage",
+        "linux-x86_64-deb" => "amd64.deb",
+        "linux-aarch64-deb" => "arm64.deb",
+        _ => return Err("暂未发布适用于当前系统的安装包。".into()),
+    };
+    let invalid = "安装包下载信息无效，请稍后再试。";
+    let release: RemoteRelease = serde_json::from_value(manifest.clone()).map_err(|_| invalid)?;
+    let version = release.version.to_string();
+    let root = config["endpoints"][0]
+        .as_str()
+        .filter(|endpoint| endpoint.starts_with("https://"))
+        .and_then(|endpoint| endpoint.strip_suffix("/latest.json"))
+        .ok_or(invalid)?;
+    let entry = &manifest["downloads"][target];
+    let url = entry["url"]
+        .as_str()
+        .ok_or("暂未发布适用于当前系统的安装包。")?;
+    let commit = manifest["commit"].as_str().ok_or(invalid)?;
+    let expected = format!("{root}/releases/{code}/{commit}/DocuPress_{version}_{suffix}");
+    if !lowercase_hex(commit, 40)
+        || (url != expected && url != expected.replace('+', "%2B"))
+        || !lowercase_hex(entry["sha256"].as_str().unwrap_or_default(), 64)
+        || entry["size"].as_u64().unwrap_or_default() == 0
+    {
+        return Err(invalid.into());
+    }
+    Ok(json!({
+        "currentVersion": DISPLAY_VERSION,
+        "currentCode": current_code,
+        "version": version,
+        "code": code,
+        "notes": release.notes.unwrap_or_default(),
+        "canInstall": false,
+        "downloadUrl": url,
+        "message": "此安装包未签名，请在浏览器下载后手动安装。"
+    }))
+}
+
 fn resolve_release(
     builder: UpdaterBuilder,
     mut manifest: Value,
     current_code: u32,
 ) -> Result<Option<Release>, String> {
-    let code: NonZeroU32 = serde_json::from_value(manifest["code"].clone())
-        .map_err(|_| "更新清单缺少有效的数字构建号 code。")?;
-    let code = code.get();
+    let code = manifest_code(&manifest)?;
     let version = manifest["version"]
         .as_str()
         .filter(|s| !s.is_empty())
@@ -153,6 +231,9 @@ pub async fn check_update(
     let config = &window.config().plugins.0["updater"];
     let endpoint = config["endpoints"][0].as_str().ok_or("未配置更新地址。")?;
     let manifest = fetch_manifest(endpoint).await?;
+    if manifest["distribution"] == "manual" {
+        return manual_update_info(config, &manifest, CODE, &manual_target());
+    }
     let Some(release) = resolve_release(window.updater_builder(), manifest, CODE)? else {
         return Ok(json!({ "currentVersion": DISPLAY_VERSION, "currentCode": CODE }));
     };
