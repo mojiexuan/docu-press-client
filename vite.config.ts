@@ -1,60 +1,36 @@
-import { fileURLToPath, URL } from "node:url";
+import { fileURLToPath, URL } from 'node:url';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+import { editableSelector } from './scripts/editor-theme';
 
-import { defineConfig } from "vite";
-import vue from "@vitejs/plugin-vue";
-// import vueDevTools from "vite-plugin-vue-devtools";
-
-// https://vite.dev/config/
 export default defineConfig({
-  build: {
-    assetsInlineLimit:0,
-    assetsDir:"/src/views/assets",
-    rollupOptions: {
-      input:{
-        index:"./index.html",
-        setting:"./setting.html"
-      },
-      output: {
-        manualChunks(id) {
-          //将模块分包，以减小代码包大小
-          if (id.includes("node_modules")) {
-            return "modules";
-          }
+  plugins: [vue()],
+  css: {
+    postcss: {
+      plugins: [{
+        postcssPlugin: 'docupress-editor-theme',
+        Once(root) {
+          root.walkRules(rule => {
+            const alias = editableSelector(rule.selector);
+            if (alias) rule.selectors = [...rule.selectors, alias];
+          });
         },
-        entryFileNames: "js/[name]-[hash].js",
-        chunkFileNames: "js/[name]-[hash].js",
-        assetFileNames(chunkInfo) {
-          const name = chunkInfo.name;
-          if (name?.endsWith(".css")) {
-            return "css/[name]-[hash].css";
-          }
-          const imgSuffix = [
-            ".jpg",
-            ".jpeg",
-            ".png",
-            ".gif",
-            ".svg",
-            ".webp",
-            ".ico",
-          ];
-          if (imgSuffix.some((suffix) => name?.endsWith(suffix))) {
-            return "img/[name]-[hash].[ext]";
-          }
-          return "asset/[name]-[hash].[ext]";
-        },
-      },
+      }],
     },
   },
-  base: "./",
-  plugins: [
-    vue()
-  ],
   resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    host: "0.0.0.0",
+    host: '127.0.0.1',
+    port: 1420,
+    strictPort: true,
+    watch: { ignored: ['**/src-tauri/**'] },
   },
+  build: {
+    rolldownOptions: {
+      input: { main: 'index.html', settings: 'settings.html' },
+    },
+  },
+  clearScreen: false,
 });

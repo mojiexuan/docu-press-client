@@ -1,3 +1,41 @@
+:root {
+  --jxt-main-color: #f15a29;
+  --jxt-ffffff-color: #ffffff;
+  --jxt-danger-color: #f43f5e;
+  --jxt-bg-color-card-1: #ffffff;
+  --jxt-bg-color-card-2: #8e96aa24;
+  --jxt-bg-color-card-3: #f6f6f7;
+  --jxt-bg-color-card-4: #f43f5e24;
+  --jxt-bg-color-card-5: #eab30824;
+  --jxt-bg-color-card-6:#10b98124;
+  --jxt-bg-color-card-7: #f1ecfc;
+  --jxt-bg-color-card-8: #ebfef7;
+  --jxt-bg-color-card-9: #1b1b1f;
+  --jxt-bg-color-card-10: #F3F4F6;
+  --jxt-head-bar-title-height: 40px;
+  --jxt-tools-bar-height: 40px;
+  --jxt-border-color-1: rgba(60, 60, 60, 0.12);
+  --jxt-border-color-2: #e2e2e3;
+  --jxt-button-1-main: #ffffff;
+  --jxt-button-1-hover: #efefef;
+  --jxt-button-1-active: #dcdcdc;
+  --jxt-button-2-main: #f15a29;
+  --jxt-button-2-hover: #f47643;
+  --jxt-button-2-active: #e23914;
+  --jxt-text-color-1: #3c3c43;
+  --jxt-text-color-2: var(--jxt-button-2-hover);
+  --jxt-text-color-3:#b8272c;
+  --jxt-text-color-4:#18794e;
+  --jxt-text-color-5: #67676C;
+  --jxt-text-color-6: #3c3c43c7;
+  --jxt-box-shadow-1: 0 4px 30px 0 rgb(232 232 237 / 50%);
+  --jxt-box-shadow-2: 0 12px 32px #0000001a, 0 2px 6px #00000014;
+  --jxt-bg-mask: rgba(0, 0, 0, 0.6);
+  --jxt-z-index-777:777;
+  --jxt-z-index-888:888;
+  --jxt-z-index-999:999;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -12,38 +50,26 @@ body {
   color: var(--jxt-text-color-1);
 }
 
-a {
+a:not(:where(.dp-markdown *)) {
   text-decoration: none;
   word-break: break-all;
   color: var(--jxt-text-color-1);
 }
 
-a:not([target="_blank"]){
-  pointer-events: none;
-}
-
-a[target="_blank"] {
+a[target="_blank"]:not(:where(.dp-markdown *)) {
   color: var(--jxt-main-color);
   text-decoration:underline;
 }
 
-a[target="_blank"]::after {
+a[target="_blank"]:not(:where(.dp-markdown *))::after {
   content: " ↗";
 }
 
 img {
   -webkit-user-drag: none;
-  -moz-user-drag: none;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-li,
-p {
+:is(h1, h2, h3, h4, h5, h6, li, p):not(:where(.dp-markdown *)) {
   overflow-wrap: break-word;
 }
 
@@ -90,50 +116,15 @@ figure {
   text-align: center;
 }
 
-:root {
-  --jxt-main-color: #f15a29;
-  --jxt-ffffff-color: #ffffff;
-  --jxt-danger-color: #f43f5e;
-  --jxt-bg-color-card-1: #ffffff;
-  --jxt-bg-color-card-2: #8e96aa24;
-  --jxt-bg-color-card-3: #f6f6f7;
-  --jxt-bg-color-card-4: #f43f5e24;
-  --jxt-bg-color-card-5: #eab30824;
-  --jxt-bg-color-card-6:#10b98124;
-  --jxt-bg-color-card-7: #f1ecfc;
-  --jxt-bg-color-card-8: #ebfef7;
-  --jxt-bg-color-card-9: #1b1b1f;
-  --jxt-bg-color-card-10: #F3F4F6;
-  --jxt-head-bar-title-height: 40px;
-  --jxt-tools-bar-height: 40px;
-  --jxt-border-color-1: rgba(60, 60, 60, 0.12);
-  --jxt-border-color-2: #e2e2e3;
-  --jxt-button-1-main: #ffffff;
-  --jxt-button-1-hover: #efefef;
-  --jxt-button-1-active: #dcdcdc;
-  --jxt-button-2-main: #f15a29;
-  --jxt-button-2-hover: #f47643;
-  --jxt-button-2-active: #e23914;
-  --jxt-text-color-1: #3c3c43;
-  --jxt-text-color-2: var(--jxt-button-2-hover);
-  --jxt-text-color-3:#b8272c;
-  --jxt-text-color-4:#18794e;
-  --jxt-text-color-5: #67676C;
-  --jxt-text-color-6: #3c3c43c7;
-  --jxt-box-shadow-1: 0 4px 30px 0 rgb(232 232 237 / 50%);
-  --jxt-box-shadow-2: 0 12px 32px #0000001a, 0 2px 6px #00000014;
-  --jxt-bg-mask: rgba(0, 0, 0, 0.6);
-  --jxt-z-index-777:777;
-  --jxt-z-index-888:888;
-  --jxt-z-index-999:999;
-}
-
 html {
   font-size: 16px;
 }
 
-a[herf] {
-  pointer-events: none;
+/* 滚到边界时，避免 WebView 带着自绘标题栏一起回弹。 */
+@supports (overscroll-behavior: none) {
+  html {
+    overscroll-behavior: none;
+  }
 }
 
 .text-overflow-ellipsis-1 {

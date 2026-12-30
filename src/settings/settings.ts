@@ -1,4 +1,4 @@
-import '../assets/base.css';
+import '../webview';
 
 import { createApp } from 'vue';
 import router from './router/index.js';

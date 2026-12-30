@@ -135,5 +135,11 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-pnpm-lock.yaml
 tsconfig.tsbuildinfo
+
+# 已验证的本地安装包和更新发布暂存目录
+/packages/
+/artifacts/
+*.key
+*.p12
+*.pfx

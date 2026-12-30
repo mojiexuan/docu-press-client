@@ -1,2 +1,5 @@
-ignoredBuiltDependencies:
-  - electron
+minimumReleaseAgeExclude:
+  - '@vue/language-core@3.4.5'
+  - vue-tsc@3.4.5
+  - katex@0.19.2
+  - markdown-it-docu-press@2.2.1

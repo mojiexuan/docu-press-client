@@ -1,0 +1,82 @@
+/* 块元素的主题规则由 scripts/editor-theme.ts 映射到 CodeMirror 的行。
+   保留 Markdown 空行、标记和多行区块所需的布局。 */
+.writing .cm-line.cm-md-underline { font-size: 1px; line-height: 1; }
+.writing .cm-md-marker, .writing .cm-md-marker span {
+  color: var(--dp-muted);
+  font-weight: 400;
+  font-style: normal;
+  text-decoration: none;
+}
+.writing .cm-line.cm-md-list:not(.task-list-item-label) { text-indent: -1.2em; }
+.writing .cm-line.cm-md-bullet::before {
+  content: '•';
+  color: var(--dp-muted);
+  display: inline-block;
+  width: .9em;
+  text-indent: 0;
+  text-align: center;
+}
+.writing .cm-md-checkbox { cursor: pointer; }
+.writing .cm-line.cm-md-rule {
+  background: linear-gradient(var(--dp-border), var(--dp-border)) center / 100% 1px no-repeat;
+}
+
+/* 按钮独立于代码行定位，显示与隐藏都不挤动正文。 */
+.writing .cm-md-code-block { position: relative; }
+.writing .cm-md-code-block .cm-md-fence { padding-inline-end: 3.75rem; }
+.writing .cm-md-copy {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  margin: 0;
+  z-index: 1;
+}
+.writing .cm-md-copy .dp-code-body { display: block; }
+.writing .cm-md-code-block:hover .dp-code-copy,
+.writing .cm-focused .cm-md-code-block:has(.cm-activeLine) .dp-code-copy { opacity: 1; }
+
+/* 同一段代码的每一行都必须可编辑，只给首尾保留圆角和内边距。 */
+.writing .cm-line.cm-md-fence {
+  overflow: visible;
+  padding-block: 0;
+  border-radius: 0;
+  tab-size: var(--writing-tab-size);
+}
+.writing .cm-line.cm-md-fence-start {
+  border-start-start-radius: var(--dp-radius);
+  border-start-end-radius: var(--dp-radius);
+  padding-block-start: 1em;
+}
+.writing .cm-line.cm-md-fence-end {
+  border-end-start-radius: var(--dp-radius);
+  border-end-end-radius: var(--dp-radius);
+  padding-block-end: 1em;
+}
+.writing .cm-line.cm-md-fence-cap { padding-block: 0; height: 1em; line-height: 1; }
+
+/* 相邻行由浏览器作同一张表排版，切换单元格时保留主题的自然列宽。 */
+.writing .cm-line:is(.cm-md-table-row, .cm-md-table-divider) {
+  display: table-row;
+  overflow: visible;
+}
+.writing :is(.cm-md-table-row, .cm-md-table-divider) > br { display: none; }
+.writing .cm-md-table-row .cm-md-cell {
+  display: table-cell;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.writing .cm-md-table-row:not(.cm-md-table-head) .cm-md-cell { border-block-start: 0; }
+.writing .cm-md-table-row .cm-md-cell:not([data-column="0"]) { border-inline-start: 0; }
+.writing .cm-md-cell-active { box-shadow: inset 0 0 0 1px var(--dp-accent); }
+.writing .cm-md-pipe { font-size: 0; color: transparent; }
+.writing .cm-line.cm-md-table-divider { font-size: 0; line-height: 0; }
+
+/* 源码模式沿用同一套主题变量，不收起标记。 */
+.source .md-source-heading, .source .md-source-bold { color: var(--dp-heading); font-weight: 650; }
+.source .md-source-italic { font-style: italic; }
+.source .md-source-strike { text-decoration: line-through; }
+.source :is(.md-source-link, .md-source-image, .md-source-code) { color: var(--dp-accent); }
+.source :is(.md-source-fence, .md-source-indented) { color: var(--dp-tip); }
+.source :is(.md-source-ordered, .md-source-bullet, .md-source-task, .md-source-rule) { color: var(--dp-warning); }
+.source :is(.md-source-math, .md-source-container, .md-source-api) { color: var(--dp-important); }
+.source :is(.md-source-quote, .md-source-metadata) { color: var(--dp-muted); }

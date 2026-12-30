@@ -1,0 +1,13 @@
+/* 只在 PDF、PNG 排版时加载。不可滚动的输出需完整显示宽表格、公式和长代码。 */
+.dp-markdown table.compact :is(th,td) { padding-inline: .25em; }
+.dp-markdown .katex-display { overflow: visible; }
+@media screen {
+  .dp-markdown table { display: table; table-layout: fixed; width: 100%; overflow: visible; }
+  .dp-markdown :is(th,td) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .dp-markdown :is(pre,pre code) { white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; }
+  .dp-markdown .katex-display > .katex { white-space: normal; }
+}
+@media print {
+  /* eslint-disable-next-line css/use-baseline -- WebView2 打印支持保持表头与首行同页。 */
+  .dp-markdown thead { break-inside: avoid; break-after: avoid; }
+}

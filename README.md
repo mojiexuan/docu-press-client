@@ -1,50 +1,100 @@
-# DocuPressClient
+# DocuPress 客户端
 
-## 安装依赖
+桌面版使用 Tauri 2 和 Rust 管理原生窗口及文件访问。界面使用 Vue 3、TypeScript、Pinia 和 Vue Router。CodeMirror 6 负责文本输入、光标与选区、快捷键、撤销和原位显示。Markdown 解析与渲染统一由 `markdown-it-docu-press/editor` 提供。
 
-```sh
-pnpm install
-```
+正文在 Web Worker 中解析，每次从同一棵 Token 树生成基础语法范围、大纲、表格位置和公式、图片、容器等内容的 HTML。写作与源码模式共用这些范围，移动光标只改变标记的显示状态。侧栏摘要、图片引用查询和编辑命令也使用引擎接口，插件及语法选项在 `src/app/markdownOptions.ts` 中统一配置。
 
-## Electron错误时
+## 运行开发版
 
-## 方案一：直接下载
+安装 Node.js 24、pnpm 和稳定版 Rust（1.97 或更高版本）。Windows 需要 Microsoft C++ Build Tools、Windows SDK 和 WebView2。其他平台请按 [Tauri 环境要求](https://v2.tauri.app/start/prerequisites/) 准备开发环境。
 
-直接去仓库下载zip文件，解压后放进node_modules目录下
-
-### 方案二：安装electron-fix
+客户端从 npm 安装 `markdown-it-docu-press`，具体版本由 `pnpm-lock.yaml` 锁定。进入客户端根目录后运行以下命令。
 
 ```sh
-npm install electron-fix -g
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-### 运行electron-fix
+`pnpm dev` 自动启动 Vite，编译 Rust 并打开桌面窗口。开发服务器只监听本机的 `127.0.0.1:1420`，请保持该端口空闲。右键单击主窗口左上角的图标，选择“检查”可打开开发者工具。直接用浏览器打开 Vite 服务无法使用桌面接口。
+
+## 在正文中写作
+
+用 `Ctrl+O` 打开 [示例文档](examples/preview.md)。光标进入标题、粗体或链接时会显示对应的 Markdown 标记，移开后自动收起。点击任务框可切换完成状态。保存时写入 Markdown 原文。
+
+普通表格支持直接编辑单元格。`Tab` 和 `Shift+Tab` 在单元格间移动，在最后一格按 `Tab` 新增一行。要改列数或对齐方式，可以切到源码模式。列数不齐时，编辑器会显示原文，方便修复。
+
+写作模式下，将鼠标移到代码块上，点击右上角的复制按钮即可复制整段代码，保留缩进和换行，省略 Markdown 围栏。复制成功后，按钮原位显示对勾，两秒后恢复。再次复制会重新计时。自定义容器中的代码块也支持复制。
+
+点击公式、图片或 DocuPress 容器时，编辑器在源码下方实时显示结果。光标移开后，正文中只保留排版结果。编辑 `details` 容器时，预览会自动展开。渲染关闭了原始 HTML。
+
+- 在独立行输入 `$$` 或 `::: tip 标题` 后按回车，编辑器会补上结束标记，把光标放在中间。容器还支持 `info`、`warning`、`danger`、`details`。
+- 按 `Ctrl+Shift+M` 插入公式块，也可以在「格式」菜单中插入行内公式。选中文本后执行命令会保留所选内容。
+- 按 `Ctrl+Shift+I` 插入图片后可直接粘贴地址。选中的文字会成为替代文本，编辑时显示在图片下方。
+
+| 快捷键 | 操作 |
+| --- | --- |
+| `Ctrl+/` | 切换写作与源码，保留光标、选区和撤销记录 |
+| `Ctrl+Shift+L` | 显示或隐藏文件列表和大纲侧栏 |
+| `F8`、`F9` | 切换专注模式、打字机模式 |
+| `Ctrl+1` 至 `Ctrl+6`、`Ctrl+0` | 设置标题级别、恢复正文 |
+| `Ctrl+B`、`Ctrl+I`、`Ctrl+K` | 加粗、斜体、插入链接 |
+| `Ctrl+T`、`Ctrl+Shift+K`、`Ctrl+Shift+I` | 插入表格、代码块、图片 |
+
+## 导出
+
+在「文件 → 导出」中选择 PDF、HTML、Word (.docx) 或 PNG 长图。可以悬停、点击，或用方向键展开子菜单，按 Enter 选择格式。保存框默认使用笔记名和设置中的存储目录。导出完成后点击「显示文件」即可定位。导出使用当前编辑内容，未保存的修改也会包含在内，原笔记及其保存状态保持不变。
+
+- HTML 内嵌主题、代码高亮、公式字体和图片，可以离线打开。Word 使用可编辑的段落、表格和公式，阅读器可能根据字体重新分页。
+- PDF 和 Word 默认使用 A4 纵向纸，四边各留 18 毫米。在两个段落之间单独写一行 `<!-- pagebreak -->`，上下各留一行空白，即可另起一页。PNG 按写作宽度生成两倍分辨率的连续长图。
+- 相对图片按原笔记或草稿的资源目录解析。网络图片需要允许跨域读取。无法读取的图片会中止导出并提示原因。
+- 客户端按需加载 `markdown-it-docu-press/export`。HTML 和 Word 直接在 WebView 内生成。PDF 和 PNG 在 Windows 上使用 WebView2，在 macOS 和 Linux 上使用本机安装的 Chrome、Chromium 或 Edge。浏览器安装在非标准位置时，可将 `DOCUPRESS_CHROMIUM` 设为浏览器可执行文件的绝对路径后重启客户端。
+
+## 图片粘贴与拖放
+
+用 `Ctrl+V` 粘贴剪贴板中的截图或图片文件，也可以把一张或多张图片拖到正文中的目标位置。客户端把图片写入当前文档同级的 `assets` 文件夹，生成类似 `![示意图](assets/image-….png)` 的相对链接。PNG、JPEG、GIF、WebP、AVIF 保留原格式，SVG 和 BMP 转为 PNG。普通文本和网址按文本粘贴。
+
+未命名草稿使用默认目录下的 `assets`。首次保存到其他目录或跨目录另存为时，客户端同时复制正文引用的导入图片，保留原文件。每批图片可以一次撤销，撤销只移除正文里的链接。手动添加的外部相对路径图片若无法预览，请在客户端打开所在文件夹来授权访问。
+
+## 文件操作
+
+- 在“文件”菜单中选择 Markdown 文件或文件夹。目录列表显示子目录和扩展名为 `.md`、`.markdown` 的文件，跳过符号链接。
+- 使用 `Ctrl+N` 新建空白草稿，`Ctrl+S` 保存，`Ctrl+Shift+S` 另存为。新笔记的默认位置是系统“文档”下的 `docupress`。可以在设置中选择其他目录或恢复默认。已有文档直接保存到原位置。
+- 切换文档或关闭窗口时，如果修改尚未保存，客户端会提示确认。开发期间修改 Rust 代码可能触发进程重启，请先保存正在编辑的文档。
+- 默认目录之外，文件访问范围由系统对话框授权。导入图片时，客户端校验文档授权和资源路径，只为生成的图片补充读取权限。重新启动后会尝试恢复上次打开的文件或目录。
+- 右键文件可在系统文件管理器中查看，或确认后移入回收站。
+
+## 检查与构建
 
 ```sh
-electron-fix start
+pnpm lint
+pnpm test
+pnpm build:web
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+pnpm build
 ```
 
-## 运行
+`pnpm test` 验证编辑命令、原位排版、表格编辑、渲染和模式切换，并使用模拟的 Tauri 接口验证文件操作。`pnpm build:web` 执行类型检查并构建主窗口和设置页。`pnpm build` 构建桌面应用及安装包，可使用 `pnpm build --no-bundle` 只生成可执行文件。
 
-### 开发环境
+## GitHub Actions 无签名安装包
 
-```sh
-pnpm run dev
-```
-### 构建
+推送到 `main` 或在 Actions 手动运行 `Desktop packages (unsigned)` 会分别构建 Windows x64 / ARM64 的 NSIS 安装包、macOS Apple Silicon / Intel 的 DMG，以及 Linux x64 / ARM64 的 DEB 和 AppImage。每个任务都会验证应用架构和安装包格式，成功后在运行页的 Artifacts 区域上传对应压缩包，内附 `SHA256SUMS`。
 
-#### Windows平台
+这些安装包供手动安装，未使用发布证书签名或公证。工作流仅上传 Actions 构件，不会更新 R2 上的 `latest.json`。正式应用内更新仍需以下签名流程。
 
-```sh
-pnpm run start
-```
+## 桌面端更新
 
-#### Linux平台
+主窗口在启动后检查更新，用户可以在「设置 → 关于」关闭自动检查，或手动检查。两种方式都读取 [R2 更新清单](https://docupress.chenjiabao.cn/latest.json)。桌面端只在远端 `code` 大于本地 `code` 时判断为新构建，跳过操作也只针对该构建。缺少构建号或格式错误时，手动检查会提示错误，自动检查保持静默。
 
-```sh
-pnpm run start-linux
-```
+在 `package.json` 维护展示版本 `version` 和正整数构建号 `code`。每次发布都增大 `code`，所有平台共用同一数值。构建号从 100 增至 101 时，可以保持 `version` 为 `1.0.0`。更新包签名对应的完整版本为 `1.0.0+101`。正式发布前在 `src-tauri/tauri.conf.json` 配置 `plugins.updater.pubkey`，构建环境设置 Tauri 签名私钥和密码。私钥只保存在受信任的构建环境中。
 
-## 开发者工具
+1. 在各平台执行 `pnpm run build:update` 生成签名更新包。
+2. 将各平台更新包和同名 `.sig` 放入 `artifacts/<平台键>/`，例如 `artifacts/windows-x86_64/`。每个子目录放一组文件。
+3. 执行 `pnpm run update:manifest --input ./artifacts`。可追加 `--notes ./CHANGELOG.md` 提供公开更新说明。
+4. 按生成的下载地址先上传更新包至 R2 的 `releases/<code>/<平台键>/<文件名>`，核对下载后再用 `artifacts/latest.json` 覆盖桶根目录的 `latest.json`。签名已经写入清单。
 
-开发环境运行时，可右键左上角Logo，点击“检查”，打开开发者工具。
+运行 `cargo test --manifest-path src-tauri/Cargo.toml live_release_check -- --ignored --nocapture` 可读取正式清单并检查判定结果，不下载或安装更新包。
+
+## 依赖维护
+
+提交 `pnpm-lock.yaml` 和 `src-tauri/Cargo.lock` 以复现开发环境。当前使用 TypeScript 6.0.3，原因是 typescript-eslint 8.77.0 要求 TypeScript 低于 6.1，vue-tsc 也依赖 TypeScript 6 的编译器接口。升级时可通过 `pnpm outdated` 和 `cargo update --dry-run --manifest-path src-tauri/Cargo.toml` 核对兼容版本。

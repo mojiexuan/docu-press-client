@@ -1,27 +1,22 @@
 <template>
-    <img class="file-icon" :src="fileSrc" alt="图标icon" />
+  <component
+    :is="directory ? (expanded ? FolderOpen : Folder) : FileText"
+    class="file-icon"
+    :size="15"
+    :stroke-width="1.65"
+    aria-hidden="true"
+  />
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-import { getIcon } from "../utils/file_import";
+import { FileText, Folder, FolderOpen } from '@lucide/vue';
 
-const props = defineProps({
-    ext:{
-        type: String,
-        default: ""
-    }
-})
-
-const fileSrc = computed(()=>{
-    return getIcon(props.ext);
-});
-
+defineProps<{ directory: boolean; expanded?: boolean }>();
 </script>
 
 <style scoped>
 .file-icon {
-    width: 1.25rem;
-    height: 1.25rem;
+  flex: none;
+  color: #717176;
 }
 </style>

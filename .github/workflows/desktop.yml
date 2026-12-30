@@ -1,0 +1,88 @@
+name: Desktop packages (unsigned)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - name: Windows-ARM64
+            runner: windows-2025
+            target: aarch64-pc-windows-msvc
+            bundles: nsis
+          - name: macOS-Apple-Silicon
+            runner: macos-15
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - name: macOS-Intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - name: Linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+          - name: Linux-ARM64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            bundles: deb,appimage
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: '0'
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libxdo-dev patchelf xdg-utils file libfuse2t64
+      - name: Install Rust target
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build unsigned packages
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          NO_STRIP: 'true'
+        run: pnpm run build --ci --no-sign --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
+      - name: Verify architecture and packages
+        run: node scripts/verify-bundles.mjs ${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DocuPress-${{ matrix.name }}-unsigned
+          path: packages/
+          if-no-files-found: error
+          compression-level: 0
