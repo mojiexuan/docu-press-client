@@ -30,7 +30,15 @@ namespace DocuPress.Setup
                 wizard.window.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
                 wizard.window.Arrange(new Rect(wizard.window.DesiredSize));
                 wizard.Save(args[0], "setup");
-                wizard.directory.Text = sample;
+                wizard.ApplySelectedFolder(@"D:\");
+                if (wizard.directory.Text != @"D:\DocuPress") throw new Exception("Invalid drive selection");
+                wizard.Save(args[0], "setup-drive");
+                wizard.ApplySelectedFolder(@"D:\Tools\docupress\");
+                wizard.ApplySelectedFolder(null);
+                if (wizard.directory.Text != @"D:\Tools\docupress") throw new Exception("Duplicate folder or lost selection");
+                wizard.ApplySelectedFolder(@"D:\我的应用\Writing Tools");
+                wizard.ApplySelectedFolder(wizard.directory.Text);
+                if (wizard.directory.Text != sample) throw new Exception("Invalid install folder");
                 wizard.shortcuts.IsChecked = false;
                 wizard.Save(args[0], "setup-custom");
                 wizard.SetStage(false, true);

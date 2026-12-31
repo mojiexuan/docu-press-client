@@ -89,13 +89,21 @@ namespace DocuPress.Setup
             Find<Button>("Browse").Click += delegate {
                 try
                 {
-                    string path = FolderPicker.Select(new WindowInteropHelper(window).Handle, directory.Text);
-                    if (!String.IsNullOrEmpty(path)) directory.Text = path;
+                    ApplySelectedFolder(FolderPicker.Select(new WindowInteropHelper(window).Handle, directory.Text));
                 }
                 catch { error.Text = "无法打开文件夹选择器，请直接输入安装目录。"; }
             };
             directory.TextChanged += delegate { error.Text = ""; };
             action.Click += Install;
+        }
+
+        void ApplySelectedFolder(string path)
+        {
+            if (String.IsNullOrEmpty(path)) return;
+            string folder = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            directory.Text = String.Equals(Path.GetFileName(folder), "DocuPress", StringComparison.OrdinalIgnoreCase)
+                || String.Equals(folder, installed, StringComparison.OrdinalIgnoreCase)
+                ? folder : Path.Combine(path, "DocuPress");
         }
 
         internal static string Normalize(string input)
@@ -120,7 +128,7 @@ namespace DocuPress.Setup
                 throw new ArgumentException("已安装 DocuPress。请选择原安装位置，或先卸载旧版再更换目录。");
             if (File.Exists(path)) throw new ArgumentException("该位置已有同名文件，请更换目录。");
             if (installed == null && Directory.Exists(path) && Directory.GetFileSystemEntries(path).Length > 0)
-                throw new ArgumentException("该目录已有其他文件，请选择空目录或在路径末尾加上 \\DocuPress。");
+                throw new ArgumentException("该目录已有其他文件，请更换安装位置或输入新的目录名。");
             if (new DriveInfo(Path.GetPathRoot(path)).AvailableFreeSpace < Build.Megabytes * 1048576L)
                 throw new ArgumentException("磁盘可用空间不足，请更换安装位置。");
             Directory.CreateDirectory(path);
