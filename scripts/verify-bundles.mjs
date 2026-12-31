@@ -30,6 +30,7 @@ if (target.endsWith('-msvc')) {
   const installer = readFileSync(bundle('nsis', '-setup.exe'));
   assert.equal(installer.toString('ascii', 0, 2), 'MZ');
   assert.ok(installer.includes('NullsoftInst'), 'Missing NSIS header');
+  assert.ok(installer.includes('DocuPress.Setup.NSIS'), 'Missing custom DocuPress setup UI');
 } else if (target.endsWith('-darwin')) {
   execFileSync('lipo', [binary, '-verify_arch', arm ? 'arm64' : 'x86_64']);
   execFileSync('hdiutil', ['verify', bundle('dmg', '.dmg')], { stdio: 'inherit' });

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import config from '../src-tauri/tauri.conf.json' with { type: 'json' };
+import { desktopVersion } from './release-version.mjs';
 
 export const endpoint = new URL(config.plugins.updater.endpoints[0]);
 const groups = {
@@ -24,8 +25,7 @@ const groups = {
 // 只允许本次构建指定的安装包，绝不递归上传整个工作区或构件目录。
 export function prepareRelease(root, { version, code }, commit) {
   assert.match(commit, /^[0-9a-f]{40}$/);
-  assert.match(version, /^[0-9A-Za-z.+-]+$/);
-  assert.ok(Number.isInteger(code) && code > 0 && code <= 0xffff_ffff);
+  assert.equal(version, desktopVersion(code), '发布版本号与 code 不一致');
   assert.equal(endpoint.protocol, 'https:');
   assert.equal(endpoint.pathname, '/latest.json');
   assert.ok(!config.plugins.updater.pubkey, '已启用签名更新，请改用签名发布流程');

@@ -5,13 +5,22 @@ function validCode(code) {
   return code;
 }
 
-// 首次打包运行 #1 的 code 为 100。重试同次运行时保持不变。
-export function desktopCode(base, runNumber) {
-  return validCode(validCode(base) + validCode(runNumber) - 1);
+// 工作流第 1 次运行的构建号固定为 100，与当前检出版本无关。
+const firstDesktopCode = 100;
+export function desktopCode(runNumber) {
+  return validCode(firstDesktopCode + validCode(runNumber) - 1);
+}
+
+// 个位为补丁号，十位为次版本号，其余各位为主版本号。
+export function desktopVersion(code) {
+  validCode(code);
+  return `${Math.floor(code / 100)}.${Math.floor(code / 10) % 10}.${code % 10}`;
 }
 
 // 与 src-tauri/src/updates.rs 一致。Tauri 会在签名中记录完整版本号。
 export function signedVersion({ version, code }) {
-  validCode(code);
+  if (desktopVersion(code) !== version.split(/[+-]/, 1)[0]) {
+    throw new Error('版本号与 code 不一致');
+  }
   return version + (version.includes('+') ? '.' : '+') + code;
 }

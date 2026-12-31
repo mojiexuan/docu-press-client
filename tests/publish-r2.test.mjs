@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
 import test from 'node:test';
 import { endpoint, prepareRelease, publishRelease } from '../scripts/desktop-release.mjs';
-import { desktopCode } from '../scripts/release-version.mjs';
+import { desktopCode, desktopVersion } from '../scripts/release-version.mjs';
 
-const pkg = { code: 101, version: '1.0.0' };
+const pkg = { code: 101, version: '1.0.1' };
 const commit = 'a'.repeat(40);
 const original = { version: '1.0.0', code: 100, platforms: {} };
 
@@ -26,7 +28,7 @@ function fixture(t) {
   for (const [group, suffixes] of Object.entries(groups)) {
     mkdirSync(dir(group));
     const hashes = suffixes.map(suffix => {
-      const name = 'DocuPress_1.0.0_' + suffix;
+      const name = `DocuPress_${pkg.version}_${suffix}`;
       writeFileSync(join(dir(group), name), name);
       return createHash('sha256').update(name).digest('hex') + '  ' + name;
     });
@@ -52,11 +54,43 @@ function bucket(current = original) {
 }
 
 test('六个平台共用递增的工作流构建号，重试保持相同 code', () => {
-  assert.equal(desktopCode(100, 1), 100);
-  assert.equal(desktopCode(100, 2), 101);
-  assert.equal(desktopCode(100, 3), 102);
+  assert.equal(desktopCode(1), 100);
+  assert.equal(desktopCode(3), 102);
+  assert.equal(desktopCode(4), 103);
+  assert.equal(desktopVersion(desktopCode(4)), '1.0.3');
+  assert.equal(desktopVersion(109), '1.0.9');
+  assert.equal(desktopVersion(110), '1.1.0');
+  assert.equal(desktopVersion(200), '2.0.0');
+  assert.equal(desktopVersion(1001), '10.0.1');
+  assert.throws(() => prepareRelease('.', { version: '1.0.0', code: 103 }, commit), /code/);
   for (const invalid of [0, '1', -1, NaN, 1.5, 0xffffffff]) {
-    assert.throws(() => desktopCode(100, invalid));
+    assert.throws(() => desktopCode(invalid));
+  }
+});
+
+test('CI 的版本同步可重复执行，只更新 Cargo 锁文件中的客户端版本', t => {
+  const root = mkdtempSync(join(tmpdir(), 'docupress-version-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const dir of ['scripts', 'src-tauri']) mkdirSync(join(root, dir));
+  for (const path of ['package.json', 'scripts/ci-version.mjs', 'scripts/release-version.mjs',
+    'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
+    copyFileSync(new URL('../' + path, import.meta.url), join(root, path));
+  }
+  const read = path => readFileSync(join(root, path), 'utf8');
+  const lock = read('src-tauri/Cargo.lock');
+  for (const run of [4, 4, 5, 11]) {
+    execFileSync(process.execPath, ['scripts/ci-version.mjs'], {
+      cwd: root, env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_RUN_NUMBER: String(run) },
+    });
+    const result = JSON.parse(read('package.json'));
+    const version = desktopVersion(run + 99);
+    assert.equal(result.code, run + 99);
+    assert.equal(result.version, version);
+    const crate = /name = "docu-press-client"\r?\nversion = "[^"]+"/;
+    for (const file of ['Cargo.toml', 'Cargo.lock']) {
+      assert.ok(read('src-tauri/' + file).match(crate)[0].endsWith(`version = "${version}"`));
+    }
+    assert.equal(read('src-tauri/Cargo.lock').replace(crate, ''), lock.replace(crate, ''));
   }
 });
 
@@ -91,12 +125,12 @@ test('六组构件生成八个手动下载项，全部回读成功后才切换�
 
 test('缺包、包被篡改、混入多余文件时不生成可发布的清单', t => {
   const { dir, prepare } = fixture(t);
-  const path = join(dir('macOS-Intel'), 'DocuPress_1.0.0_x64.dmg');
+  const path = join(dir('macOS-Intel'), `DocuPress_${pkg.version}_x64.dmg`);
   writeFileSync(path, 'damaged');
   assert.throws(prepare, /SHA256/);
   rmSync(path);
   assert.throws(prepare);
-  writeFileSync(path, 'DocuPress_1.0.0_x64.dmg');
+  writeFileSync(path, `DocuPress_${pkg.version}_x64.dmg`);
   writeFileSync(join(dir('Linux-x64'), 'unrelated'), 'extra');
   assert.throws(prepare, /数量/);
 });

@@ -87,6 +87,26 @@ jobs:
         run: pnpm run build --ci --no-sign --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
       - name: Verify architecture and packages
         run: node scripts/verify-bundles.mjs ${{ matrix.target }}
+      - name: Check Windows setup UI and path handling
+        if: runner.os == 'Windows'
+        run: node scripts/windows-setup.mjs --preview --target ${{ matrix.target }}
+      - name: Test installation to a custom path on the disposable Windows runner
+        if: matrix.name == 'Windows-x64'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $setup = Get-Item 'packages/*-setup.exe'
+          $destination = Join-Path $env:RUNNER_TEMP '我的应用\Writing Tools\DocuPress'
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S /NS /D=$destination" -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Setup exited with $($install.ExitCode)" }
+          $installed = Get-FileHash -LiteralPath (Join-Path $destination 'docu-press-client.exe')
+          $built = Get-FileHash -LiteralPath 'src-tauri/target/${{ matrix.target }}/release/docu-press-client.exe'
+          if ($installed.Hash -ne $built.Hash) { throw 'Installed binary differs from the build' }
+          if (!(Test-Path -LiteralPath (Join-Path $destination 'uninstall.exe'))) { throw 'Missing uninstaller' }
+          foreach ($folder in 'DesktopDirectory', 'Programs') {
+            $shortcut = Join-Path ([Environment]::GetFolderPath($folder)) 'DocuPress.lnk'
+            if (Test-Path -LiteralPath $shortcut) { throw 'Setup ignored /NS' }
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: DocuPress-${{ matrix.name }}-unsigned
@@ -120,7 +140,7 @@ jobs:
           path: artifacts
           merge-multiple: false
       - name: Test publication safeguards
-        run: node --test tests/publish-r2.test.mjs
+        run: node --test tests/publish-r2.test.mjs tests/readme-downloads.test.mjs
       - name: Check that the build still matches the selected branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -133,3 +153,37 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: node scripts/publish-r2.mjs
+
+  downloads:
+    name: Refresh published downloads on dev
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/checkout@v6
+        with:
+          ref: dev
+          path: development
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
+      - name: Update the download table only after public verification
+        run: |
+          node scripts/ci-version.mjs
+          cp development/README.md README.md
+          node scripts/readme-downloads.mjs --release
+          cp README.md development/README.md
+          cd development
+          if git diff --quiet -- README.md; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- README.md
+          git commit -m "docs: refresh published DocuPress downloads"
+          git push origin HEAD:refs/heads/dev

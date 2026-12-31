@@ -78,6 +78,12 @@ pnpm build
 
 `pnpm test` 验证编辑命令、原位排版、表格编辑、渲染和模式切换，并使用模拟的 Tauri 接口验证文件操作。`pnpm build:web` 执行类型检查并构建主窗口和设置页。`pnpm build` 构建桌面应用及安装包，可使用 `pnpm build --no-bundle` 只生成可执行文件。
 
+### Windows 安装向导
+
+Windows 的手动安装包使用 `src-tauri/windows-setup` 下的 WPF 界面。构建机需要 .NET Framework 4.8 和 64 位 C# 编译器。运行 `pnpm build --bundles nsis` 后，脚本将 Tauri 的 NSIS 安装程序嵌入同一个 EXE，保留原有卸载与 WebView2 检查。签名更新包单独构建，不经过这层封装。
+
+在 Windows 上运行 `node scripts/windows-setup.mjs --preview` 可以校验路径与静默安装参数，并在 `artifacts/setup/` 生成界面预览，不会安装应用。首次安装可选空目录或新目录，覆盖更新沿用原安装目录。
+
 ## GitHub Actions 无签名安装包
 
 推送到 `main` 或在 Actions 手动运行 `Desktop packages (unsigned)` 会分别构建 Windows x64 / ARM64 的 NSIS 安装包、macOS Apple Silicon / Intel 的 DMG，以及 Linux x64 / ARM64 的 DEB 和 AppImage。每个任务都会验证应用架构和安装包格式，成功后在运行页的 Artifacts 区域上传对应压缩包，内附 `SHA256SUMS`。
@@ -101,7 +107,9 @@ pnpm build
 
 ### 版本和发布顺序
 
-- `package.json` 中的 `version` 是展示版本。无签名工作流使用 `code + GITHUB_RUN_NUMBER - 1` 作为实际构建号，只修改 Actions 临时副本。例如基数为 100，第 2 次运行生成 101，重试同一次运行仍为 101。平时无需手动递增。若重建工作流导致运行序号重置，应先调整基数，使最终构建号高于线上。
+- 从 `103` 开始，构建号的个位是补丁号，十位是次版本号，其余各位是主版本号。例如 `103` 对应 `1.0.3`，`109` 后是 `110` 对应的 `1.1.0`。已发布的 `102` 沿用当时的展示版本 `1.0.0`。
+- R2 发布并校验成功后，工作流再读取线上清单，核对版本、构建号、提交和八个下载地址。它只向 `dev` 提交 README 中两条 `docupress-downloads` 标记间的变化，不会推送到 `main`。本地运行 `node scripts/readme-downloads.mjs` 可按当前线上清单刷新下载表。
+- 工作流用 `100 + GITHUB_RUN_NUMBER - 1` 生成构建号，第 4 次运行生成 `103`。重试同一次运行时版本保持不变。CI 在临时副本中同步 `package.json`、`Cargo.toml` 和 `Cargo.lock`，所有平台、安装包和 R2 清单共用同一版本。若重建工作流导致序号重置，调整 `scripts/release-version.mjs` 的 `firstDesktopCode`，使下次构建号高于线上。
 - 每个版本在桶根目录下使用独立的构建号目录，例如 `102/docupress-win-x64.exe` 和 `102/docupress-mac-arm64.dmg`。发布前先核对八个安装包的 SHA256。上传后通过公开域名下载并校验所有安装包和同目录的 `SHA256SUMS`，最后用原 ETag 条件更新根目录的 `latest.json`。旧版本、同号不同内容或已启用签名的通道会中止发布。若最后的公开清单回读失败，先检查 R2 清单是否已切换及域名缓存。
 - 无签名清单使用 `distribution: "manual"`，下载链接在 `downloads` 中。`platforms` 保持为空。新客户端检测到更高的构建号后，点击「下载安装包」会用浏览器下载本机适用的文件，需手动安装。最初的构建 100 尚不能识别该清单，首次需从发布摘要或 Actions 构件手动安装新版。
 
@@ -111,7 +119,7 @@ pnpm build
 
 ### 切换到签名安装
 
-切换前先停用无签名自动发布，并在 `package.json` 设置高于当前线上值的正整数构建号 `code`。所有平台共用同一数值。展示版本 `1.0.0` 和构建号 101 对应的完整签名版本为 `1.0.0+101`。在 `src-tauri/tauri.conf.json` 配置 `plugins.updater.pubkey`，构建环境设置 Tauri 签名私钥和密码。私钥只保存在受信任的构建环境中。
+切换前先停用无签名自动发布，并在 `package.json` 设置高于线上值的 `code` 和对应的 `version`，同步 `Cargo.toml` 和 `Cargo.lock` 的应用版本。所有平台共用同一版本。展示版本 `1.0.3` 和构建号 103 对应的完整签名版本为 `1.0.3+103`。在 `src-tauri/tauri.conf.json` 配置 `plugins.updater.pubkey`，构建环境设置 Tauri 签名私钥和密码。私钥只保存在受信任的构建环境中。
 
 1. 在各平台执行 `pnpm run build:update` 生成签名更新包。
 2. 将各平台更新包和同名 `.sig` 放入 `artifacts/<平台键>/`，例如 `artifacts/windows-x86_64/`。每个子目录放一组文件。

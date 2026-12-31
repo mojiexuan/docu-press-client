@@ -41,8 +41,9 @@ function fixture(t) {
 }
 
 test('签名版本绑定数字构建号，支持已有的 SemVer 构建信息', () => {
-  assert.equal(signedVersion({ version: '1.0.0', code: 101 }), '1.0.0+101');
-  assert.equal(signedVersion({ version: '1.0.0-beta.1+test', code: 102 }), '1.0.0-beta.1+test.102');
+  assert.equal(signedVersion({ version: '1.0.3', code: 103 }), '1.0.3+103');
+  assert.equal(signedVersion({ version: '1.0.2-beta.1+test', code: 102 }), '1.0.2-beta.1+test.102');
+  assert.throws(() => signedVersion({ version: '1.0.0', code: 103 }), /code/);
   for (const code of [undefined, null, '101', 0, -1, 1.5, 2 ** 32]) {
     assert.throws(() => signedVersion({ version: '1.0.0', code }), /code/);
   }
